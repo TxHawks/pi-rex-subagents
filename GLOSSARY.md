@@ -1,0 +1,65 @@
+# pi-rex-subagents
+
+A pi extension that lets the pi a user talks to run other pis inside rex, and keep track of them.
+
+## Language
+
+### Who does the work
+
+**Assistant**:
+The pi the user talks to. It starts **Agents** and **Subagents** and is the only one that can start an **Agent**.
+_Avoid_: Parent, supervisor, orchestrator, main agent
+
+**Agent**:
+A pi that owns a piece of work. It is named after that work and stays until it is closed.
+_Avoid_: Subagent, worker, child
+
+**Subagent**:
+A pi that does one job for its **Starter**, returns the result and closes.
+_Avoid_: Agent, child, task
+
+**Starter**:
+The pi that started a given **Agent** or **Subagent**, and the only one it sends a **Report** to.
+_Avoid_: Parent, supervisor, caller
+
+**Role**:
+A Markdown file whose frontmatter and prompt define how an **Agent** or **Subagent** behaves. Required for a **Subagent**, optional for an **Agent**.
+_Avoid_: Agent file, agent definition, agent type
+
+### How they communicate
+
+**Report**:
+A message from an **Agent** or **Subagent** to its **Starter**. Its kind is `status`, `question` or `done`.
+_Avoid_: Result, notification, handoff
+
+**Details**:
+Longer material attached to a **Report** as a file. The **Starter** receives only its path.
+_Avoid_: Artifact, output, attachment
+
+**Queue**:
+The ordered list of items waiting for the user.
+_Avoid_: Inbox, todo list, backlog
+
+### What the user sees
+
+**Card**:
+The box that shows one **Agent** or **Subagent** and its current state, displayed by its **Starter**.
+_Avoid_: Widget, tile, row
+
+**Peek**:
+An **Agent** or **Subagent** temporarily shown beside its **Starter**. Otherwise it runs hidden.
+_Avoid_: Open, attach, split
+
+**Activity panel**:
+The overlay that shows the **Assistant**'s own tool calls while it works, in place of showing them in the chat.
+_Avoid_: Overlay, tool log
+
+### Sessions
+
+**Pi session**:
+A pi conversation saved on disk. Never shortened to "session".
+_Avoid_: Session, transcript
+
+**Rex session**:
+A rex workspace that holds tabs and panes. Never shortened to "session".
+_Avoid_: Session, workspace
