@@ -1,0 +1,9 @@
+packages:
+  # Tools that only pnpm can install. In the root package.json their `aqua:` versions would
+  # break `pi install git:...`, which runs `npm install` there.
+  - dev-tools
+
+allowBuilds:
+  # Its postinstall runs `lefthook install` (skipped on CI). Don't replace it with a `prepare`
+  # script: `pi install git:...` would run that without lefthook installed, and fail.
+  lefthook: true

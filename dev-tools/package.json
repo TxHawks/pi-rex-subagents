@@ -1,0 +1,7 @@
+{
+  "name": "dev-tools",
+  "private": true,
+  "devDependencies": {
+    "betterleaks": "aqua:betterleaks/betterleaks@2.0.3"
+  }
+}

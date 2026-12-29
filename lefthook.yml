@@ -1,0 +1,27 @@
+# Git hooks, installed by `pnpm install`.
+# Run by hand with `pnpm exec lefthook run pre-commit`.
+
+pre-commit:
+  jobs:
+    # Scans the added lines of the staged diff (betterleaks' documented pre-commit recipe)
+    - name: betterleaks
+      run: >-
+        bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/
+        | pnpm -C dev-tools exec betterleaks stdin --git-diff --redact --no-banner'
+
+    # `pnpm format`, limited to staged files
+    - name: format
+      # Throwaway branches, never merged: only the leak scan runs
+      skip:
+        - ref: prototype/*
+        - ref: research/*
+      group:
+        piped: true
+        jobs:
+          - name: oxlint --fix
+            glob: '*.{js,cjs,mjs,ts,cts,mts}'
+            run: pnpm exec oxlint --fix --no-error-on-unmatched-pattern {staged_files}
+            stage_fixed: true
+          - name: oxfmt
+            run: pnpm exec oxfmt --no-error-on-unmatched-pattern {staged_files}
+            stage_fixed: true

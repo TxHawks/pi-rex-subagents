@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    // pi runs on Node 22.19 and later
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "types": ["node"],
+
+    // pi runs the .ts files directly, so nothing is compiled
+    "noEmit": true,
+    "module": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true
+  }
+}
