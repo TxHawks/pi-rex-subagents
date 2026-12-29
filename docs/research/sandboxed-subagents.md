@@ -4,6 +4,8 @@ Research for [#11](https://github.com/TxHawks/pi-rex-subagents/issues/11). The d
 
 Checked on 2026-12-29 with rex 1.1.0-preview.4 (API revision 69), pi 1.12.0, pi-subagents 0.91.0, Node 26.15.1 and macOS 27.2.1. The sandbox in every test was macOS's own `sandbox-exec`.
 
+**Follow-ups:** [nono](sandbox-nono.md), [podman](sandbox-podman.md) and [the rex side](sandbox-rex.md) were each tested afterwards. This report was corrected on 2026-12-30 where they proved it wrong, marked "corrected".
+
 **How claims are marked**
 
 - **[E1]**–**[E6]**: tested, listed [at the end](#experiments).
@@ -67,14 +69,14 @@ Rex's protocol page describes this risk and says whoever starts the sandboxed pr
 - "A connection to a server can do anything that server can" ([docs](https://www.superlogical.com/rex/docs/linux/remote-access#who-can-connect)). The same page says a full authorization system is planned.
 - `server.whoami` shows who is connected, and its notes say not to use it to decide what a client may do (`rex api describe server.whoami`). A sandboxed pi has the same user ID as the user's app [E2].
 - The [device policy](https://www.superlogical.com/rex/docs/server/device-policy) only turns off remote features, for everyone.
-- I found no option that forces panes through a given command (`rex server run --help`), and the config file can't react to events ([Lua reference](https://www.superlogical.com/rex/docs/reference/lua)).
+- I found no option that forces panes through a given command (`rex server run --help`), and `init.lua` can't react to events itself ([Lua events](https://www.superlogical.com/rex/docs/automate/lua-events#invalid-in-configuration-files)). Corrected: a Lua plugin it declares can, but [too late to stop a burst of panes](sandbox-rex.md#watching-from-outside).
 - The login server separates people by system account, but only on Linux and FreeBSD ([docs](https://www.superlogical.com/rex/docs/linux/login-server)).
 
 | | |
 |---|---|
 | **Allow and block** | Nothing to configure. The socket is all or nothing |
 | **Peeking** | Not affected |
-| **Cost** | Can't be built. A filter in front of the socket would depend on a protocol I found no documentation for |
+| **Cost** | Can't be built into rex. Corrected: the socket's protocol is documented, and [a filter in front of it works](sandbox-rex.md#a-filter-in-front-of-the-socket) |
 | **Could still escape** | Everything |
 
 ## Approach 2: a rex server inside the sandbox
@@ -134,7 +136,7 @@ I tested this with two real pis and a small script in place of the starter's ext
 
 These belong to the launcher, or to anything a sandboxed pi shares with the outside.
 
-- **Shared files.** A project's `.pi/` or `.git/config` can make an outside pi or git run code (`ps:docs/agents.md:395`). `~/.pi/agent` must be read-only for the same reason (`:393`).
+- **Shared files.** A project's `.pi/` or `.git/config` can make an outside pi or git run code (`ps:docs/agents.md:395`). `~/.pi/agent` should be read-only for the same reason (`:393`). Corrected: not all of it can be, because pi writes its pi sessions, `auth.json` and lock files there ([list](sandbox-nono.md#running-pi-in-it)). A worktree's `.git` and `commondir` files are a way out too ([podman](sandbox-podman.md#what-could-still-escape)).
 - **Saved launch settings.** The extension will save these to reopen agents. If a sandboxed pi can edit them, it can remove its own launcher and wait to be reopened. `pi-subagents` had this problem and fixed it (`ps:CHANGELOG.md:373`).
 - **Reports.** A report is text from a sandboxed model that an outside model with `bash` acts on (*inferred*).
 - **Other ways to start programs**, such as Apple Events and launchd. `srt` blocks them ([source](https://github.com/anthropic-experimental/sandbox-runtime/blob/main/src/sandbox/macos-sandbox-utils.ts)); a homemade `sandbox-exec` profile may not (*inferred*).
@@ -157,13 +159,13 @@ For [#6](https://github.com/TxHawks/pi-rex-subagents/issues/6) to decide:
 1. **A role with a `launcher` can't start subagents in v1.** Leave the four tools out even if the role lists `subagent`, and tell the user. Such a pi then needs nothing from rex, only its message folder. If it needs help, it can still run `pi -p` with `bash`, which stayed in the sandbox [E6].
 2. **An unknown launcher name stops the launch.** Continuing would run the role without its sandbox. `pi-subagents` does the same (`ps:docs/agents.md:368`).
 3. **Always remove `OSC7577_TOKEN`** when a role has a `launcher`.
-4. **Say in the README that a launcher used as a sandbox must block the rex socket.** The extension could also check this at startup by trying to connect, and warn if it succeeds.
-5. **If this is needed later, build approach 3.** Nothing above gets in its way.
+4. **Say in the README that a launcher used as a sandbox must block the rex socket,** and the Mac's `localhost` if rex listens there. The extension could also check this at startup by trying to connect, and warn if it succeeds.
+5. **If this is needed later, the launcher decides how to build approach 3.** With one that runs on the Mac itself, such as nono, use a [filter in front of the socket](sandbox-rex.md#a-filter-in-front-of-the-socket). With containers, use request files, because Unix sockets don't cross into podman's VM ([podman](sandbox-podman.md#shared-files)). Nothing above gets in the way of either.
 
 ## Not determined
 
 - How the user's Rex app shows or controls a sandboxed host, and whether a host's panes survive a restart of the outside server.
-- How `srt`, nono, Docker or podman behave here in practice. I read about the first two and ran none of them.
+- How `srt` and Docker behave here in practice. nono and podman have their own reports.
 - Whether pi's own `bash` tool could recover the token. Pi removes it from its environment at startup (`pi:docs/terminal-setup.md:290`).
 - Anything on Linux.
 
@@ -171,7 +173,7 @@ For [#6](https://github.com/TxHawks/pi-rex-subagents/issues/6) to decide:
 
 - **[#10](https://github.com/TxHawks/pi-rex-subagents/issues/10): hidden panes do come back after a rex server restart, still hidden** [E3]. This was open in the [messaging research](https://github.com/TxHawks/pi-rex-subagents/blob/research/pi-process-messaging/docs/research/pi-process-messaging.md). A trusted program is resumed. Anything else becomes an idle hidden shell that someone has to close.
 - If rex resumes a pi and the extension also reopens it, two pis would write to one pi session (*inferred*). Removing the token from every launch would avoid that.
-- **Testing the extension:** a second rex server can be fully separate, using `--listen`, `--state-dir`, `--config` and `REX_RUNTIME_DIR` [E1].
+- **Testing the extension:** a second rex server can be fully separate, using `--listen`, `--state-dir`, `--config` and `REX_RUNTIME_DIR` [E1]. Corrected: also set `REX_AUTOSTART=0` and a temporary `HOME`, or a restart can start [a stray server](sandbox-rex.md#corrections-to-the-first-report).
 
 ## Experiments
 
