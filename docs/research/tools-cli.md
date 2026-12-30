@@ -11,7 +11,7 @@ Checked on 2026-12-30 with podman 6.2.1 on an arm64 Mac (its Linux VM has 2 GiB 
 
 ## Answer
 
-1. **Ship a small image, and let the user name a Containerfile of their own that adds to it.** Run `podman build` before every agent starts. When nothing changed it takes 0.14 seconds, so no rebuild rules are needed [C1].
+1. **Ship a small image, and let each project have a Containerfile that adds to it.** Run `podman build` before every agent starts. When nothing changed it takes 0.14 seconds, so no rebuild rules are needed [C1].
 2. **An agent can install the rest itself.** `apt-get` needs root in the container [C2]. A single program or an npm package in a folder of its own doesn't [C10]. A small tool took 3 seconds, Node 8 seconds [C2]. The next agent has to do it again.
 3. **Put no login in the container.** Every command in it can read or use whatever is there [C5]. The agent commits, and the assistant fetches the branch, pushes it and opens the pull request on the Mac. That worked without any login inside [C6].
 4. **Refuse tools that only exist for the Mac.** A list of allowed commands looks safe but isn't: `git` and `gh` alone can read any file on the Mac, and run any program [C7].
@@ -49,7 +49,7 @@ The agent already runs the repository's code in its container, so a repository's
 
 **`devcontainer.json` goes much further.** [`initializeCommand`](https://github.com/devcontainers/spec/blob/main/docs/specs/devcontainerjson-reference.md) runs on the Mac, and `mounts`, `runArgs` and `privileged` can open any Mac folder that the VM can see. Using only its `image` or `build` fields would be safe, but much of what people put in it would then be ignored (*inferred*).
 
-**Can an agent change it for the next one?** Yes, if the extension reads the file from an agent's clone, or from a branch the user merged. No, if the setting and the file are the user's own, outside the repository (*inferred*).
+**Can an agent change it for the next one?** Yes, if the extension reads the file from an agent's clone, or from a branch the user merged. No, if the setting and the file are the user's own, outside the repository, or if the user approves every change (*inferred*).
 
 ## What other tools do
 
@@ -117,7 +117,8 @@ Anything in the container, including a dependency's install script, can read wha
 ## Recommendation for v1
 
 1. **Default image:** Debian slim with `git`, `ripgrep`, `fd`, `curl`, `ca-certificates` and `procps`. Debian already has `bash`, `tar`, `setsid`, `flock` and `sha256sum`, which the prototype uses. No languages, no `gh`, no mise.
-2. **One way to add more:** a setting with the path of a Containerfile, which starts `FROM` the default image. Both the setting and the file are the user's own, outside the repository. **A Containerfile found in the clone is never built automatically.** An existing image is then a file with one `FROM` line.
+2. **One way to add more, for each project:** a setting with the path of a Containerfile, which starts `FROM` the default image. It is safest if both are the user's own, outside the repository. **A Containerfile found in the clone is never built automatically.** An existing image is then a file with one `FROM` line.
+   - If a repository may say what its agents need, a setup command that runs in the container exposes nothing new. A Containerfile does, because the build isn't contained. So the user would have to approve its exact content, and again after each change (*inferred*).
 3. **Never read `devcontainer.json`,** and never pass mounts, secrets or run arguments from a repository.
 4. **`git push` and `gh`:** not in the container. The agent reports `done`, and the assistant fetches its branch under the three conditions above, pushes and opens the pull request. A command of the extension should do the fetch, so that the assistant doesn't put it together from the agent's text. If that proves slow, add one tool of our own that pushes only the agent's own branch, without force.
 5. **One escape hatch:** a setting with names of environment variables to pass in, empty by default. Without it, projects with private packages can't install anything. Its docs must say that everything in the container can read them.

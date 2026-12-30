@@ -133,7 +133,8 @@ Assume the worst input a model could write. Refuse the tool if any answer is yes
 }
 ```
 
-- An MCP server gets an entry too, such as `"mcp:linear"`. See [the MCP report](tools-mcp.md).
+- An MCP server that pi calls or starts on the Mac gets an entry too, such as `"mcp:linear"`. One in the container doesn't need trust. See [the MCP report](tools-mcp.md).
+- The list can differ per project. But it decides what runs on the Mac, so a repository must not be able to add to it (*inferred*).
 - Write each package exactly as in pi's `packages`. Don't support loose files in v1.
 - Start agents' pis with `--no-extensions`, our extension as the first `-e`, then the guard, then the listed packages.
 - Refuse by parameter name only. Rules about values, such as "only `https://`", aren't worth it while `fetch_content` stays refused.

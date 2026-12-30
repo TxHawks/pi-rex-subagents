@@ -105,7 +105,7 @@ I built a throwaway version of about 160 lines, half in the container and half o
 | --- | --- | --- |
 | **A. Don't move extension tools** | Nothing | Nothing. Agents miss tools that aren't safe on the Mac |
 | **B. CLI in the image** | One more package in the image, for each tool | Only a key, if the CLI needs one |
-| **C. The package's own MCP server, inside** | Our own MCP support (option B in [the MCP report](tools-mcp.md)), one registration for each server, Node and the package in the image, and allowing its tools in our list | Its keys. About 90 MB for each pi |
+| **C. The package's own MCP server, inside** | Our own MCP support (option C in [the MCP report](tools-mcp.md)), one entry for each server, Node and the package in the image, and allowing its tools in our list | Its keys. About 90 MB for each pi |
 | **D. General tool host** | The host, the forwarding, a fixed list of messages, and installing each package a second time in the image. Retest with each pi release and each package. More parts for events, sessions and models | Its keys, the conversation if copied in, and a new channel to the Mac. About 125 MB or more for each pi |
 | **E. Our own version of a tool** | Write and maintain each one | Only a key, if it needs one |
 
@@ -114,7 +114,7 @@ I built a throwaway version of about 160 lines, half in the container and half o
 **A and B.** Leave the tool host out.
 - **The need is small.** Of the five packages, two are replaced by a CLI, and two need the user or the pi session, so they fit on the Mac. Web search with a key is also better there, because the key then stays out of the container.
 - **Memory decides it.** The VM has about 900 MB free. An agent with three subagents would use 500 MB for hosts alone.
-- **If page fetching with `curl` turns out too weak,** try C with `pi-web-access` before D. It needs no key for fetching.
+- **If page fetching with `curl` turns out too weak,** try C with `pi-web-access` before D. It needs no key for fetching. If the MCP report's mechanism is built, C needs no more code, only an entry and the package in the image.
 
 **For the trusted-tools setting:** it only has to say what runs on the Mac: which packages load there, and which of their tools an agent may use ([the audit](tools-extension-audit.md)). Moving a tool doesn't need a value there in v1. If D is ever built, a moved package must not be loaded on the Mac as well.
 

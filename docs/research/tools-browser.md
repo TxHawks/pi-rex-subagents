@@ -23,7 +23,7 @@ Checked on 2026-12-30 with agent-browser 0.45.1, Chrome for Testing 159.0.8154.1
 | MCP server | [`agent-browser mcp`][abreadme] | `@playwright/mcp` | `chrome-devtools-mcp` |
 | Background process | Starts itself, stops after [1 hour idle][abreadme] | The same, [1 hour][pwcli] | Starts itself, [runs until `stop`][cdtcli] |
 | Connects to a running browser | [`--cdp`, `--auto-connect`][abcdp] | [`attach --cdp`, or a browser extension][pwcli] | [`--browserUrl`, `--autoConnect`][cdtconf] |
-| Linux arm64 | Yes, since [0.45.1][abchange] | [Yes][pwreg] | Uses an installed Chrome |
+| Linux arm64 | Yes, since [0.45.1][abchange] | [Yes][pwreg] | Uses an installed Chrome, or the headless shell ([tested later](tools-mcp-frontend.md)) |
 
 All three speak the same protocol to the browser (CDP). So what a browser exposes doesn't depend on which one is used.
 
@@ -53,7 +53,7 @@ I called everything as the prototype's `bash` does, with the same wrapper around
 | react.dev, GitHub, a long Wikipedia article, a news site | 191 to 268 MB. Opening, snapshot and screenshot worked on all four | GitHub and Wikipedia hung for 60 seconds. Memory ran out once and a process was killed |
 | The same sites, screenshot of the whole page | Worked on two, hung on Wikipedia and the news site | Failed on react.dev, worked on the news site |
 
-- **600 MB is enough for the headless shell, but not for full Chrome.** This includes two tiny Node servers, not a real dev server or build. With about 900 MB free in the VM, only two or three agents can use a browser at once (inferred).
+- **600 MB is enough for the headless shell, but not for full Chrome.** This includes two tiny Node servers, not a real dev server or build. With about 900 MB free in the VM, only two or three agents can use a browser at once, if nothing else runs beside it (inferred). With a dev server or performance traces, one agent needs about 1 GB ([frontend report](tools-mcp-frontend.md#both-together-and-memory)).
 - **A browser that runs out of memory doesn't fail cleanly.** It kept the VM's processors busy (load of 20), and `close` didn't finish within 20 seconds. Removing the container ended it.
 
 **`/dev/shm`:** podman gives 63 MB. Below 256 MB, `agent-browser` adds `--disable-dev-shm-usage` itself ([source][abshm], tested). Nothing to set.
@@ -117,7 +117,7 @@ The command stays in the agent's container and connects to a browser elsewhere w
 
 | Option | Cost | Exposes |
 |---|---|---|
-| **Headless shell and `agent-browser` in the container** | About 560 MB of image, updates for Chromium's security fixes, `--init`, 100 to 300 MB of memory while in use, a few lines telling the agent how to use it | Nothing beyond what `bash` in the container already reaches, but a hostile page could reach it too. It starts without logins, and any login given to it can be read by everything in the container (inferred) |
+| **Headless shell and `agent-browser` in the container** | About 560 MB of image, updates for Chromium's security fixes, `--init`, 100 to 300 MB of memory while in use (more with traces, or a dev server beside it), a few lines telling the agent how to use it | Nothing beyond what `bash` in the container already reaches, but a hostile page could reach it too. It starts without logins, and any login given to it can be read by everything in the container (inferred) |
 | Full Chrome in the container | About 880 MB, and more than 600 MB of memory | The same |
 | Browser on the Mac, fresh profile | A trusted-tools entry, a published port or tunnel to the dev server | The Mac's files (read and write), `localhost`, the local network |
 | Browser on the Mac, user's profile | The same | All of that, plus every site the user is logged in to |
@@ -126,16 +126,16 @@ The command stays in the agent's container and connects to a browser elsewhere w
 
 ## Recommendation for v1
 
-1. **Leave the browser out of the default image, and make it an option.** It more than doubles the image, and many agents don't need it. In [the CLI report](tools-cli.md)'s design, the option is a few lines in the user's own Containerfile. That default image has no Node, so take `agent-browser` from its [GitHub release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.1) instead of npm (read). If most of the user's agents work on web pages, putting it in the default image is also safe. The only cost is size and memory.
-2. **When it is on:** `chrome-headless-shell` with `AGENT_BROWSER_EXECUTABLE_PATH` set to it, `agent-browser` 0.45.1 or later, two fonts, `--init`, and at least 600 MB, more if a dev server runs beside it.
+1. **Leave the browser out of the default image, and make it an option.** It more than doubles the image, and many agents don't need it. In [the CLI report](tools-cli.md)'s design, the option is a few lines in a project's own Containerfile. The default image has no Node, so take `agent-browser` from its [GitHub release](https://github.com/vercel-labs/agent-browser/releases/tag/v0.45.1) (read), or from npm if the project adds Node anyway. If most of the user's agents work on web pages, putting it in the default image is also safe. The only cost is size and memory.
+2. **When it is on:** `chrome-headless-shell` with `AGENT_BROWSER_EXECUTABLE_PATH` set to it, `agent-browser` 0.45.1 or later, two fonts, `--init`, and at least 600 MB, or about 1 GB with a dev server or traces.
 3. **Tell the agent three things:** use `agent-browser skills get core` to learn it, avoid `screenshot --full`, and run `close` when done.
 4. **Don't offer a browser on the Mac.** If the user lists one as trusted, the setting should say that this gives the agent the Mac's files, not just a browser.
 5. **Leave the tunnel for later,** unless the user wants to open agents' dev servers in v1. It is small and needs nothing prepared in advance.
 
 ## Not determined
 
-- A real dev server or build beside the browser, several agents with browsers at once, and x64.
-- `playwright-cli` and `chrome-devtools` in a container, and Chrome for Testing on Alpine.
+- A large dev server or a build beside the browser (a small Storybook is in the [frontend report](tools-mcp-frontend.md)), several agents with browsers at once, and x64.
+- `playwright-cli` in a container, and Chrome for Testing on Alpine.
 - Whether a real model handles this well. I used pi's fake model.
 - The user's own profile, by choice.
 

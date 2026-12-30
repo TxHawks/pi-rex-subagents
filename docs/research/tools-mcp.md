@@ -1,11 +1,12 @@
 # MCP servers for an agent whose tools run in a container
 
-For [Can extension tools, MCP servers and CLI tools run in an agent's container?](https://github.com/TxHawks/pi-rex-subagents/issues/15) It follows from [What runs inside an agent's container?](https://github.com/TxHawks/pi-rex-subagents/issues/12): pi runs on the Mac, and only its seven file and shell tools and `!` run in the container. Terms follow `GLOSSARY.md`.
+For [Can extension tools, MCP servers and CLI tools run in an agent's container?](https://github.com/TxHawks/pi-rex-subagents/issues/15) It follows from [What runs inside an agent's container?](https://github.com/TxHawks/pi-rex-subagents/issues/12): pi runs on the Mac, and only its seven file and shell tools and `!` run in the container. Terms follow `GLOSSARY.md`. Two worked examples came later: [Figma](tools-mcp-figma.md), and [Chrome DevTools and Storybook](tools-mcp-frontend.md) ("the frontend report"). This report was corrected where they proved it wrong.
 
 Checked on 2026-12-30 with pi 1.12.0, podman 6.2.1, `pi-claude-bridge` 0.13.4 (Claude Agent SDK 0.3.321), `@modelcontextprotocol/server-filesystem` 2.6.0, `server-everything` 2.5.1 and `mcp-remote` 0.21.1.
 
 **How claims are marked**
 - **Tested**: seen with a real pi and its fake model. The published servers ran only in the container. **Read**: from source or docs. **Inferred**: my conclusion.
+- **Audit**: tested in a later check of the frontend report.
 - `pi:` is a path inside [`@earendil-works/pi-coding-agent@1.12.0`](https://github.com/earendil-works/pi/tree/v1.12.0/packages/coding-agent), `mcp:` one inside `@earendil-works/pi-mcp@1.12.0`, `pcb:` one inside [`pi-claude-bridge@0.13.4`](https://github.com/elidickinson/pi-claude-bridge).
 
 ## The answer
@@ -13,8 +14,8 @@ Checked on 2026-12-30 with pi 1.12.0, podman 6.2.1, `pi-claude-bridge` 0.13.4 (C
 1. **Yes, and both kinds work.** A server that pi starts as a program (stdio) runs in the container through `podman exec -i`. A server with a URL is called by pi, from the Mac (both tested).
 2. **Refusing a server's tools isn't enough.** Pi starts every server in the user's `mcp.json` with each pi, on the Mac, also when its tools are blocked. `--no-mcp` stops that (tested).
 3. **Our extension can take over pi's MCP support** with one exported function, and then decides which servers exist (tested).
-4. **A server in the container adds little.** It reaches only what `bash` there reaches, and the agent can read any key it gets. A network server adds something new: an account, without its login entering the container.
-5. **For v1:** network servers that the user lists, called from the Mac. No servers in the container.
+4. **A server in the container reaches only what `bash` there reaches,** and the agent can read any key it gets. So it needs no trust, only a way to connect. A network server adds an account, without its login entering the container.
+5. **For v1:** any server in the container, through [one mechanism](#one-mechanism-for-any-server-in-the-container), and network servers that the user lists, called from the Mac.
 6. **`pi-claude-bridge` keeps other MCP servers out, but only by default.** With `strictMcpConfig: false`, Claude Code runs them on the Mac and our extension never sees the call (tested).
 
 ## How pi supports MCP
@@ -50,8 +51,8 @@ Checked on 2026-12-30 with pi 1.12.0, podman 6.2.1, `pi-claude-bridge` 0.13.4 (C
 The entry becomes `podman exec -i -w /workspace -e NAME <container> <command>`. Results, all tested:
 
 - **Files are the container's.** `server-filesystem` read and wrote files that `bash` there saw. A Mac path was refused, and so was a link in the clone that points to one.
-- **Pi announces its Mac folder as the workspace.** This server ignored it, because the folder doesn't exist inside (its `dist/server.js:243`). Others may not.
-- **Long results are saved on the Mac.** Over 20 KB, pi gives the model a Mac path, and `read` in the container can't find it. The prototype's fix for `bash` would work here too (*inferred*).
+- **Pi announces its Mac folder as the workspace.** This server ignored it, because the folder doesn't exist inside (its `dist/server.js:243`). Chrome's refused to write in the clone until a flag named the folder (frontend report).
+- **Long results are saved on the Mac.** Over 20 KB, pi gives the model a Mac path, and `read` in the container can't find it. The prototype's fix for `bash` works here too (frontend report). Network servers need it as well.
 - **Environment:** only the variables named with `-e` get in. Passed by name, the value isn't in the Mac's process list.
 - **The agent can read every key a server gets,** from `/proc/<pid>/environ`. Running the server as another user blocked a direct read, but root got it with `su`.
 - **Container stopped:** the call fails with a clear message and nothing runs on the Mac. After a restart, the next call reconnects.
@@ -66,15 +67,35 @@ The wrapper is seven lines of shell, like the prototype's for `bash`. The MCP sp
 
 **What it costs to run**
 - **Each pi has its own copy.** An agent with one subagent ran two. The second ended with the subagent.
-- **Memory:** about 33 MB in the VM per copy, and 31 MB for podman on the Mac. Three servers for an agent with three subagents need about 400 MB of the VM's 900 MB (*inferred*).
+- **Memory:** about 33 MB in the VM per copy for a small server, up to 520 MB for one with a browser (frontend report), and 31 MB for podman on the Mac. Three small servers for an agent with three subagents need about 400 MB of the VM's 900 MB (*inferred*).
 - **Start:** 0.2 s until its tools are listed. With `npx -y`, 2.6 s the first time in a container, then 0.4 s. For my own small server it was 94 ms inside against 35 ms on the Mac.
 
 **The image** needs each server's runtime and package. `server-filesystem` asks for Node 24 or later, though it ran on 22.24. Entries that use Mac paths, `docker` or Mac apps won't work inside (*inferred*).
 
+## One mechanism for any server in the container
+
+`createMcpExtension` accepts a `createTransport`. So our extension makes the connection for each entry, and pi's own client does the rest.
+
+- **Stdio:** `podman exec -i` with the wrapper above. The entry's command and variables go in as one quoted argument for `bash` (frontend report).
+- **Streamable HTTP:** pi's `StreamableHttpTransport` with our own `fetch`, about ten lines. It runs one `podman exec` per request and connects from inside. This worked with every server the audit tried, also where a small bridge of bash and `curl` failed. Storybook was only tried with the bridge. Pi doesn't offer that class to extensions, so ours must bring `@earendil-works/pi-mcp` in pi's version.
+- **Not covered:** the old SSE transport, which pi doesn't support, servers that need a login, and servers that only speak MCP 2026-07-28.
+
+**It must refuse:**
+- any address except the container's own `localhost`, also after a redirect, and any login. The `fetch` must never connect on the Mac. A first version did, so this needs a test of its own (audit).
+- expanding `!command`, `${NAME}` or `~/` on the Mac.
+- server names that contain `__`, or are the same once `-` becomes `_` (read), and tool names with anything but letters, digits, `_`, `-`, `.` and `/`. Others can carry control codes for the terminal (audit).
+- file paths from the text of a result. Only the file in `details.fullOutputPath` may be copied in.
+
+**What stays open:**
+- **A server can change its tools and their descriptions at any time,** and pi passes that on to the model (audit). In the container this adds no reach, but the text can steer the model. For network servers, a list of single tools refuses new ones, but not a changed description (*inferred*).
+- **The map says the set of tools never changes during a pi session.** With `direct`, a server that starts late or changes its tools breaks that. With `codemode`, pi appends the news to the conversation, so earlier messages stay cached (read; `pi:docs/mcp.md:103`, `:231`). `codemode` itself must then be on from the start, because pi otherwise turns it on when the first server connects (`:233`).
+- **A server with an address may not be running yet.** Pi tries once and gives up. Our extension has to register it once the port is open (frontend report).
+- **It can write to pi's log and temporary folder on the Mac,** and learn the path of pi's folder (audit).
+
 ## Network servers
 
 - **The call comes from the Mac.** So it has the Mac's place in the network: VPN, office network and `localhost`. A server on the Mac's `localhost` answered pi, but not the container, whose network had the `blackhole` route (tested).
-- **The agent chooses the tool and its input, not the address.** The address and headers come from the user's file.
+- **The agent chooses the tool and its input, not the address,** as long as it doesn't control the server. The address and headers come from the user's file. But pi follows redirects, so a server in the container could send it to a service on the Mac (frontend report).
 - **`localhost` servers often control a Mac app,** such as a browser or an editor. Listing one trusts that app (*inferred*).
 - **From inside instead:** [`mcp-remote`](https://www.npmjs.com/package/mcp-remote) turns a URL into a stdio server. It worked for a server in the same container (tested). A login would then be stored inside, in `~/.mcp-auth`, where the agent can read it (read: its README).
 
@@ -90,7 +111,7 @@ The wrapper is seven lines of shell, like the prototype's for `bash`. The MCP sp
 - **They could run in the container,** by reading the file as text. The agent could start the same program with `bash`, so this exposes nothing new. But rewriting `command` alone is not safe:
   - A value such as `"!command"` in `env` **runs on the Mac**, and `${NAME}` copies a variable from the Mac (both tested). Writing `$$` and `$!` prevents it (tested).
   - `env` also applies to the podman client on the Mac (`mcp:dist/transports/stdio.js:95`). Use `-e NAME=value` for these instead.
-  - Entries with a URL must be refused, because pi would call an address chosen by the repository, from the Mac.
+  - Entries with a URL must be refused, because pi would call an address chosen by the repository, from the Mac. The exception is `localhost`, connected from inside the container.
 
 ## `pi-claude-bridge`
 
@@ -114,19 +135,20 @@ Tested with the real bridge and Claude Code, a separate home folder and a fake A
 | --- | --- | --- |
 | **A. No MCP** | `--no-mcp` for each agent and subagent | Nothing |
 | **B. Listed network servers, from the Mac** | A, plus `createMcpExtension` with our own reader and filter for the user's file, allowing those tools, and passing on "needs sign-in" | The account behind each server, and the Mac's network for that one address |
-| **C. Stdio servers in the container** | B's parts, plus the rewritten command, the wrapper, copying long results in, and a runtime and package in the image for each server | Only the container, and every key given to a server. About 33 MB for each server and pi |
+| **C. Any server in the container** | B's parts, plus the mechanism above, and a runtime and package in the image for each server | Only the container, and every key given to a server. 33 to 520 MB for each server and pi |
 | **D. Listed stdio servers, on the Mac** | Nothing beyond B | Everything the server can do as the user, with pi's API keys in its environment |
-| **E. Network servers from inside** | C, plus `mcp-remote` and a way to log in there | The login itself, to every command in the container |
-| **F. The clone's stdio servers, in the container** | C, plus reading and escaping the file | Only the container, if every value is escaped |
+| **E. Network servers with a login, from inside** | C, plus `mcp-remote` and a way to log in there | The login itself, to every command in the container |
+| **F. Servers the clone asks for, in the container** | C, plus reading and escaping the file, and asking the user | Only the container, if every value is escaped, and any key the user gives them |
 
 ## Recommendation for v1
 
-**B, and refuse the rest with a clear message.**
-- B is the only one that gives an agent something `bash` can't, and it needs nothing in the image.
-- C can be added later without changing B. Until then, a CLI in the image does the same job. The parts above are tested.
-- D would let a file server put the Mac's files back within reach. If the user must have one, the setting below can allow it, as for any other trusted tool.
+**B and C, and refuse the rest with a clear message.**
+- B gives an agent an account that `bash` doesn't have, and needs nothing in the image.
+- C lets each project bring its own servers, without a change to our extension. Where a server also exists as a command, `bash` is simpler.
+- D would let a file server put the Mac's files back within reach. So it is refused, unless the user lists its tools one by one, as for any other trusted tool.
+- Our extension should name no servers. What a project and a role can set is open, in [the settings ticket](https://github.com/TxHawks/pi-rex-subagents/issues/16).
 
-**No setting of its own.** Use the trusted-tools setting from [the audit](tools-extension-audit.md). MCP tools come from no package, so the server is the key: `"mcp:linear": { "get_issue": {} }`, or `{ "*": {} }` for the whole server. Our check compares that with pi's name, `mcp__linear__get_issue`. Refusing a parameter works as for other tools (tested).
+**In the settings:** a server in the container needs only an entry with its `command` or `url`. Network servers, and those on the Mac, use the trusted-tools setting from [the audit](tools-extension-audit.md). MCP tools come from no package, so the server is the key: `"mcp:linear": { "get_issue": {} }`, or `{ "*": {} }` for the whole server. Our check compares that with pi's name, `mcp__linear__get_issue`. Refusing a parameter works as for other tools (tested).
 - **An entry must also decide whether the server starts.** Connect only servers that an entry names, and check each call in `tool_call`.
 - Refuse the three resource tools unless every connected server is listed whole, because they reach all of them (tested).
 - A role with `tools` needs `codemode` in it, or the agent can't reach MCP tools that aren't declared directly.
@@ -134,13 +156,13 @@ Tested with the real bridge and Claude Code, a separate home folder and a fake A
 
 **Do these in any case:** start every agent and subagent with `--no-mcp`, and check `provider.strictMcpConfig`. The audit's `--no-extensions` turns pi's MCP support off too.
 
-**The image:** nothing for B.
+**The image:** nothing for B. For C, each server's runtime and package, which differ per project.
 
-**Against earlier decisions:** nothing contradicts them. Two need an addition: refusing other tools doesn't stop their servers from starting, and the bridge has a setting that goes around our extension.
+**Against earlier decisions:** nothing contradicts them. Three need an addition: refusing other tools doesn't stop their servers from starting, the bridge has a setting that goes around our extension, and "the set of tools never changes" only holds with `codemode`, as described above.
 
 ## Not determined
 
 - A real model, a real account, and login servers that behave unusually.
 - Claude Code with a real login. [Its docs](https://code.claude.com/docs/en/cli-reference) say a built-in `claude-artifacts` server can load even in strict mode. It didn't in my test. Servers and hooks set by an organization weren't tested either.
 - Whether our extension and a third-party adapter can be loaded together.
-- Servers written in Python, and a podman that hangs instead of failing.
+- A podman that hangs instead of failing.
