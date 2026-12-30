@@ -1,5 +1,7 @@
 # Each agent gets its own container, for its tools only
 
+**Status, 2026-12-30: postponed to a possible v2. Don't build from this.** Containers and sandboxing add a lot of complexity, and need more research first. In v1, agents and subagents run on the Mac with the user's own rights. See [Possible v2: run agents in containers](https://github.com/TxHawks/pi-rex-subagents/issues/17).
+
 An agent works for a long time with little supervision, so a mistake or a hostile instruction could damage the user's machine. The extension therefore gives every agent its own container, holding its own clone of the repository, and what the agent's subagents do stays in that container too. This is part of the extension, not something the user sets up per role.
 
 Only the tools run in the container: `bash`, `read`, `write`, `edit`, `grep`, `find`, `ls` and the user's `!` commands. Pi itself stays on the Mac, in a normal hidden pane. So status, peeks and subagents work through rex as they do without a container, and the model login never enters it.
