@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "format": "oxlint --fix && oxfmt",
-    "lint": "oxlint"
+    "lint": "oxlint",
+    "prototype:activity": "sh prototype/activity/run.sh"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.4.0",
