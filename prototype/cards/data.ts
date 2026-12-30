@@ -12,8 +12,9 @@ export interface Card {
   repo?: string;
   branch?: string;
   pr?: string;
-  /** Context used, in percent. */
-  ctx?: number;
+  /** Context used and available, in thousands of tokens. */
+  ctx: number;
+  window: number;
   model: string;
   /** Running subagents. */
   subs?: number;
@@ -39,6 +40,8 @@ const agent = (name: string, state: State, mins: number, rest: Partial<Card>): C
   state,
   secs: mins * 60,
   model: "claude-opus-5-6",
+  ctx: 0,
+  window: 1000,
   tools: [],
   ...rest,
 });
@@ -49,6 +52,8 @@ const sub = (name: string, role: string, secs: number, ...tools: string[]): Card
   state: "working",
   secs,
   model: role === "scout" ? "claude-haiku-5-5" : "claude-sonnet-5-6",
+  ctx: Math.ceil(secs / 5),
+  window: role === "scout" ? 200 : 1000,
   tools,
 });
 
@@ -57,7 +62,7 @@ const checkout = () =>
     repo: "shop@gift-cards",
     branch: "gift-card-price",
     pr: "#218",
-    ctx: 6,
+    ctx: 62,
     subs: 1,
     tools: ["bash: npm test", "read: src/checkout/total.ts", "edit: test/gift-card.test.ts"],
     report: "Found it: the discount is rounded twice. Fixing it with a test.",
@@ -67,7 +72,7 @@ const docs = () =>
     repo: "docs@search",
     branch: "search-by-ingredient",
     pr: "#57",
-    ctx: 22,
+    ctx: 222,
     report: "Recipe search finds ingredients now, and all checks pass.",
   });
 const flaky = () =>
@@ -75,7 +80,7 @@ const flaky = () =>
     repo: "shop@flaky-tests",
     branch: "stable-order-tests",
     pr: "#219",
-    ctx: 61,
+    ctx: 612,
     subs: 2,
     tools: ["bash: npm test -- --repeat 50", "bash: git log -p test/orders.test.ts"],
     report: "Fails 1 run in 20. It depends on the order of two timers.",
@@ -84,7 +89,7 @@ const review = () =>
   agent("review-shop-212", "idle", 3, {
     repo: "shop@review-212",
     branch: "half-dozen-boxes",
-    ctx: 14,
+    ctx: 142,
     report: "One real bug: a gift box of 6 is priced as 12.",
   });
 const scout = () => sub("read-changelog", "scout", 40, "read: CHANGELOG.md", "bash: npm view stripe versions");
@@ -102,7 +107,7 @@ const extra = (name: string, state: State, mins: number, ctx: number, report: st
   agent(name, state, mins, {
     repo: `shop@${name}`,
     branch: name,
-    ctx,
+    ctx: ctx * 10 + 2,
     subs,
     report,
     tools: ["bash: pnpm build", "read: src/index.ts"],

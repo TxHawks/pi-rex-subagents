@@ -13,7 +13,7 @@ const main = name === "assistant";
 
 export default function (pi: ExtensionAPI) {
   const peeks = new Peeks(dir, name, fileURLToPath(import.meta.url));
-  let style = main ? 0 : Number(process.env.CARDS_PROTOTYPE_STYLE ?? 0);
+  let style = 1;
   let place = 0;
   let scenario = 0;
   let step = 0;

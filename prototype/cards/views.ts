@@ -131,7 +131,7 @@ function columns(q: QueueItem[], v: View, style: Style): Column[] {
     },
     {
       head: "Latest",
-      max: 62,
+      max: 200,
       cell: (c) => {
         if (c.report) return theme.fg(c.state === "idle" ? "muted" : "text", c.report);
         return theme.fg("dim", c.tools.length ? c.tools[Math.floor(v.t / 4) % c.tools.length] : "");
@@ -145,10 +145,9 @@ function columns(q: QueueItem[], v: View, style: Style): Column[] {
       head: "Context",
       max: 10,
       cell: (c) => {
-        if (c.ctx === undefined) return "";
-        const fg = c.ctx >= 70 ? "error" : c.ctx >= 50 ? "warning" : "muted";
-        const full = Math.ceil(c.ctx / 20);
-        return `${theme.fg(fg, "▰".repeat(full))}${theme.fg("dim", "▱".repeat(5 - full))} ${theme.fg(fg, `${c.ctx}%`.padStart(3))}`;
+        const share = c.ctx / c.window;
+        const k = (n: number) => (n < 1000 ? `${n}K` : `${n / 1000}M`);
+        return theme.fg(share >= 0.7 ? "error" : share >= 0.5 ? "warning" : "muted", `${k(c.ctx)}/${k(c.window)}`);
       },
     },
     { head: "Model", max: 16, cell: (c) => theme.fg("muted", c.model.replace(/^claude-/, "")) },
@@ -168,6 +167,7 @@ const optional = ["PR", "Context", "Branch", "Worktree", "Subs"];
 /** Joins one line's cells. A chip already has a space inside, so it needs a smaller gap. */
 const join = (cols: { chip?: boolean }[], cells: string[]) =>
   cells.map((s, i) => (i === 0 ? "" : cols[i].chip || cols[i - 1].chip ? " " : GAP) + s).join("");
+/** The least room for "Latest". It takes whatever is left, so the table always fills the width. */
 const LATEST = 24;
 
 function table(cards: Card[], q: QueueItem[], v: View, style: Style, room: number, max: number): Out & { full: number } {
@@ -179,10 +179,10 @@ function table(cards: Card[], q: QueueItem[], v: View, style: Style, room: numbe
       const cells = cards.map((card) => cut(c.cell(card), c.max));
       return { ...c, cells, w: Math.max(visibleWidth(c.head), widest(cells)), used: cells.some((s) => visibleWidth(s)) };
     })
-    .filter((c) => c.used);
+    .filter((c) => c.used || c.head === "Latest");
   const lead = style.rail ? 2 : 0;
   const need = (cs: typeof cols) =>
-    lead + visibleWidth(join(cs, cs.map((c) => " ".repeat(c.head === "Latest" ? Math.min(c.w, LATEST) : c.w))));
+    lead + visibleWidth(join(cs, cs.map((c) => " ".repeat(c.head === "Latest" ? LATEST : c.w))));
   const full = need(cols);
   const all = cols;
   const keep = new Set(all.map((c) => c.head).filter((h) => !optional.includes(h)));
@@ -191,9 +191,8 @@ function table(cards: Card[], q: QueueItem[], v: View, style: Style, room: numbe
   }
   cols = all.filter((c) => keep.has(c.head));
   const latest = cols.find((c) => c.head === "Latest");
-  if (latest) latest.w = Math.max(6, Math.min(latest.w, room - need(cols) + Math.min(latest.w, LATEST)));
-
-  const w = Math.min(room, lead + visibleWidth(join(cols, cols.map((c) => " ".repeat(c.w)))));
+  if (latest) latest.w = Math.max(6, room - need(cols) + LATEST);
+  const w = room;
   const out = [line(" ".repeat(lead) + theme.fg("dim", join(cols, cols.map((c) => fit((c.chip ? " " : "") + c.head, c.w)))), w)];
   shown.forEach((c, n) => {
     const bar = style.rail ? `${theme.fg(looks[c.state][1], "▌")} ` : "";
@@ -253,7 +252,7 @@ export function draw({ cards, queue: q }: World, v: View, width: number, style: 
   const texts = q.map((i, n) => `${n + 1}  ${i.from ? `${i.from}: ` : ""}${i.text}`);
   const want = Math.min(natural, widest(texts));
   if (!cards.length) {
-    const qw = Math.min(width - pad, want);
+    const qw = width - pad;
     const o = queueColumn(q, v, qw, max, !style.frame);
     return style.frame ? framed(o, `Queue ${q.length}`, qw + 4, 0, theme) : o;
   }
