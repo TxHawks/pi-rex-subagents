@@ -48,6 +48,18 @@ export class Peeks {
     return block_id;
   }
 
+  /** Forgets panes that no longer exist, and returns their names. The user can close a peek like any other pane. */
+  async sweep(): Promise<string[]> {
+    const { blocks } = await rex("session.list_blocks");
+    const alive = new Set(blocks.map((b: { block_id: string }) => b.block_id));
+    const gone = [...this.blocks].filter(([, block]) => !alive.has(block)).map(([name]) => name);
+    for (const name of gone) {
+      if (this.current === name) rmSync(this.file(), { force: true });
+      this.blocks.delete(name);
+    }
+    return gone;
+  }
+
   async toggle(name: string, columns: number, takeFocus: boolean) {
     const before = this.current;
     if (before === name) return this.hide();
@@ -71,7 +83,7 @@ export class Peeks {
   private async detach(name: string, block: string) {
     const nested = this.file(name);
     if (existsSync(nested)) {
-      await rex("session.detach_block", { block_id: readFileSync(nested, "utf8").split(" ")[1] });
+      await rex("session.detach_block", { block_id: readFileSync(nested, "utf8").split(" ")[1] }).catch(() => {});
       rmSync(nested);
     }
     await rex("session.detach_block", { block_id: block });

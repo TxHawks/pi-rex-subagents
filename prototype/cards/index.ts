@@ -24,12 +24,21 @@ export default function (pi: ExtensionAPI) {
   let line2: View["line2"] = "tool";
   let takeFocus = false;
   let timer: ReturnType<typeof setInterval> | undefined;
+  /** One click at a time, so quick clicks can't overlap. */
+  let turn = Promise.resolve();
 
   const reset = (n: number) => {
     scenario = (n + scenarios.length) % scenarios.length;
     world = scenarios[scenario].make();
     started = Date.now();
     step = 0;
+  };
+
+  const sweep = async () => {
+    for (const name of await peeks.sweep()) {
+      const c = world.cards.find((x) => x.name === name);
+      if (c) Object.assign(c, { state: "crashed", secs: -(Date.now() - started) / 1000, report: "Its pane was closed. Click to reopen it." });
+    }
   };
 
   const act = async (id: string, columns: number, ctx: ExtensionContext) => {
@@ -49,6 +58,9 @@ export default function (pi: ExtensionAPI) {
       for (const c of world.cards) if (before.get(c) !== c.secs) c.secs = -elapsed;
     } else {
       try {
+        await sweep();
+        const card = world.cards.find((c) => c.name === id);
+        if (card?.state === "crashed") Object.assign(card, { state: card.tools.length ? "working" : "idle", secs: -(Date.now() - started) / 1000 });
         const hiding = peeks.current;
         await peeks.toggle(id, columns, takeFocus);
         const finished = world.cards.find((c) => c.name === hiding);
@@ -75,7 +87,7 @@ export default function (pi: ExtensionAPI) {
         }
         if (e.type === "press" && id) return { handled: true };
         if (e.type === "click" && id) {
-          void act(id, tui.terminal.columns, ctx).then(() => tui.requestRender());
+          turn = turn.then(() => act(id, tui.terminal.columns, ctx)).then(() => tui.requestRender());
           return { handled: true };
         }
         return undefined;
@@ -113,7 +125,10 @@ export default function (pi: ExtensionAPI) {
     ctx.ui.setWidget(
       "cards",
       (tui, theme) => {
-        timer = setInterval(() => tui.requestRender(), 1000);
+        timer = setInterval(() => {
+          turn = turn.then(sweep).catch(() => {});
+          tui.requestRender();
+        }, 1000);
         return clickable(tui, ctx, (width) =>
           variants[variant].draw(
             world,
