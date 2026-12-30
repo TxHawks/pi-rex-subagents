@@ -40,7 +40,7 @@ export class Peeks {
       options: {
         cwd: this.dir,
         command: ["env", "-u", "OSC7577_TOKEN", process.execPath, process.argv[1], "--session", session, "--no-approve", "-e", this.extension],
-        env: { CARDS_PROTOTYPE: name, CARDS_PROTOTYPE_DIR: this.dir },
+        env: { CARDS_PROTOTYPE: name, CARDS_PROTOTYPE_DIR: this.dir, CARDS_PROTOTYPE_PID: String(process.pid) },
         size: { columns: 90, rows: 50 },
       },
     });

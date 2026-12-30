@@ -132,6 +132,16 @@ export default function (pi: ExtensionAPI) {
       },
       { placement: "belowEditor" },
     );
+    // Hidden panes outlive a closed tab, so each one quits when its starter is gone.
+    const starter = Number(process.env.CARDS_PROTOTYPE_PID);
+    if (starter)
+      setInterval(() => {
+        try {
+          process.kill(starter, 0);
+        } catch {
+          process.exit(0);
+        }
+      }, 2000);
     for (const c of world.cards) await peeks.start(c.name).catch((e) => ctx.ui.notify(String(e), "error"));
   });
 
