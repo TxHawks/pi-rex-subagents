@@ -43,11 +43,11 @@ _Avoid_: Inbox, todo list, backlog
 ### What the user sees
 
 **Card**:
-The box that shows one **Agent** or **Subagent** and its current state, displayed by its **Starter**.
-_Avoid_: Widget, tile, row
+The line that shows one **Agent** or **Subagent** and its current state, displayed by its **Starter**.
+_Avoid_: Widget, tile, box, row
 
 **Peek**:
-An **Agent** or **Subagent** temporarily shown beside its **Starter**. Otherwise it runs hidden.
+An **Agent** or **Subagent** temporarily shown to the user by its **Starter**. Otherwise it runs hidden.
 _Avoid_: Open, attach, split
 
 **Activity panel**:
