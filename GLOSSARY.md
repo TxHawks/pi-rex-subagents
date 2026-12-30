@@ -51,7 +51,7 @@ An **Agent** or **Subagent** temporarily shown to the user by its **Starter**. O
 _Avoid_: Open, attach, split
 
 **Activity panel**:
-The overlay that shows the **Assistant**'s own tool calls while it works, in place of showing them in the chat.
+The overlay in which the **Assistant** or an **Agent** shows its own tool calls while it works, in place of showing them in the chat.
 _Avoid_: Overlay, tool log
 
 ### Sessions
