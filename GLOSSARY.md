@@ -37,7 +37,7 @@ Longer material attached to a **Report** as a file. The **Starter** receives onl
 _Avoid_: Artifact, output, attachment
 
 **Queue**:
-The ordered list of items waiting for the user.
+An ordered list of items waiting for the user. The **Assistant** has one, and an **Agent** can have its own.
 _Avoid_: Inbox, todo list, backlog
 
 ### What the user sees
