@@ -14,9 +14,10 @@ export interface Card {
   pr?: string;
   /** Context used, in percent. */
   ctx?: number;
+  model: string;
   /** Running subagents. */
   subs?: number;
-  /** Tool calls it cycles through while working. */
+  /** Tool calls it cycles through, shown until it has sent a report. */
   tools: string[];
   /** Latest report. */
   report?: string;
@@ -37,6 +38,7 @@ const agent = (name: string, state: State, mins: number, rest: Partial<Card>): C
   kind: "agent",
   state,
   secs: mins * 60,
+  model: "claude-opus-5-6",
   tools: [],
   ...rest,
 });
@@ -46,6 +48,7 @@ const sub = (name: string, role: string, secs: number, ...tools: string[]): Card
   role,
   state: "working",
   secs,
+  model: role === "scout" ? "claude-haiku-5-5" : "claude-sonnet-5-6",
   tools,
 });
 
@@ -73,6 +76,7 @@ const flaky = () =>
     branch: "stable-order-tests",
     pr: "#219",
     ctx: 61,
+    subs: 2,
     tools: ["bash: npm test -- --repeat 50", "bash: git log -p test/orders.test.ts"],
     report: "Fails 1 run in 20. It depends on the order of two timers.",
   });
@@ -131,14 +135,14 @@ export const scenarios: { name: string; make: () => World }[] = [
         docs(),
         flaky(),
         review(),
-        extra("bump-stripe", "working", 2, 9, "Upgrading to v19."),
+        { ...extra("bump-stripe", "working", 2, 9, ""), model: "gpt-6.3-astra" },
         extra("menu-photos", "waiting", 4, 31, "Resizing 27 photos.", 3),
         extra("invoice-pdf", "question", 1, 44, "Letter or A4?"),
         extra("oven-timer", "idle", 95, 73, "Timer works on the test oven."),
         extra("flour-order", "working", 8, 12, "Comparing three suppliers."),
         scout(),
         sub("find-callers", "scout", 12, 'grep: "total("'),
-        sub("check-licence", "reviewer", 75, "read: LICENSE"),
+        { ...sub("refund-text", "worker", 75, "edit: src/refund/copy.ts"), repo: "shop@refund-text", branch: "refund-text" },
       ],
       queue: [...queue(), { from: "invoice-pdf", text: "letter or A4?" }],
     }),
@@ -149,6 +153,10 @@ export const scenarios: { name: string; make: () => World }[] = [
 /** What the agent panes show for themselves. */
 export const children: Record<string, Card[]> = {
   "shop-checkout": [sub("test-ideas", "tester", 65, "read: src/checkout/total.ts", "read: test/total.test.ts")],
+  "flaky-tests": [
+    { ...sub("fix-timers", "worker", 200, "bash: npm test -- --repeat 50"), repo: "shop@fix-timers", branch: "fix-timers" },
+    { ...sub("fix-order", "worker", 185, "edit: test/orders.test.ts"), repo: "shop@fix-order", branch: "fix-order" },
+  ],
 };
 
 /** Scripted steps for the "Typical" scenario. Each one says what just happened. */
