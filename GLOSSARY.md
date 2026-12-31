@@ -26,6 +26,10 @@ _Avoid_: Parent, supervisor, caller
 A Markdown file whose frontmatter and prompt define how an **Agent** or **Subagent** behaves. Required for a **Subagent**, optional for an **Agent**.
 _Avoid_: Agent file, agent definition, agent type
 
+**Crash**:
+An **Agent** or **Subagent** stopping unexpectedly in the middle of its work. One that stops while idle, done or waiting for an answer hasn't crashed.
+_Avoid_: Exit, failure
+
 ### How they communicate
 
 **Report**:
