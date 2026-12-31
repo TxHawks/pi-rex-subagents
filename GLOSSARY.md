@@ -23,7 +23,7 @@ The pi that started a given **Agent** or **Subagent**, and the only one it sends
 _Avoid_: Parent, supervisor, caller
 
 **Role**:
-A Markdown file whose frontmatter and prompt define how an **Agent** or **Subagent** behaves. Required for a **Subagent**, optional for an **Agent**.
+A Markdown file whose frontmatter and prompt define how an **Agent** or **Subagent** behaves. Optional for both.
 _Avoid_: Agent file, agent definition, agent type
 
 **Crash**:
