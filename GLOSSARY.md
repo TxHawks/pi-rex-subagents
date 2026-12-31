@@ -7,7 +7,7 @@ A pi extension that lets the pi a user talks to run other pis inside rex, and ke
 ### Who does the work
 
 **Assistant**:
-The pi the user talks to. It starts **Agents** and **Subagents** and is the only one that can start an **Agent**.
+The pi the user talks to in assistant mode. It hands out work instead of doing it, and is the only one that can start an **Agent**. Outside assistant mode, the pi the user talks to has no name of its own.
 _Avoid_: Parent, supervisor, orchestrator, main agent
 
 **Agent**:
@@ -41,7 +41,7 @@ Longer material attached to a **Report** as a file. The **Starter** receives onl
 _Avoid_: Artifact, output, attachment
 
 **Queue**:
-An ordered list of items waiting for the user. The **Assistant** has one, and an **Agent** can have its own.
+An ordered list of items waiting for the user. The pi the user talks to has one, and an **Agent** can have its own.
 _Avoid_: Inbox, todo list, backlog
 
 **Alert**:
@@ -59,7 +59,7 @@ An **Agent** or **Subagent** temporarily shown to the user by its **Starter**. O
 _Avoid_: Open, attach, split
 
 **Activity panel**:
-The overlay in which the **Assistant** or an **Agent** shows its own tool calls while it works, in place of showing them in the chat.
+The overlay in which the pi the user talks to, or an **Agent**, shows its own tool calls while it works, in place of showing them in the chat.
 _Avoid_: Overlay, tool log
 
 ### Sessions
