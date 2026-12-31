@@ -40,6 +40,10 @@ _Avoid_: Artifact, output, attachment
 An ordered list of items waiting for the user. The **Assistant** has one, and an **Agent** can have its own.
 _Avoid_: Inbox, todo list, backlog
 
+**Alert**:
+A line above the items in a **Queue**, shown while an **Agent** needs the user. It goes away by itself.
+_Avoid_: Notification, warning, system item
+
 ### What the user sees
 
 **Card**:
