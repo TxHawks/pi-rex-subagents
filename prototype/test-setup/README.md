@@ -27,7 +27,7 @@ node --test basic.test.ts
 | Three suites side by side on the Mac | 17 each | 18 s each |
 | Linux, 4 cores on the same Mac | 1 | 50 s |
 | | 2 | 26 s |
-| | 3 | 19 s |
+| | 3 | 19 to 25 s |
 
 - Each file needs about 310 MB while it runs. With 4 at once under a limit of 1.3 GB, Linux killed 5 pis and 9 files timed out. The six runs in which I checked that nothing was killed all passed. Three earlier ones had timeouts too, before I was counting.
 - A rex server starts in 0.07 s, so sharing one between tests saves nothing.
