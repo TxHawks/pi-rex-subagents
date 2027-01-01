@@ -1,4 +1,4 @@
-# pi-rex-subagents
+# pi-right-hand
 
 A pi extension that lets the pi a user talks to run other pis inside rex, and keep track of them.
 
