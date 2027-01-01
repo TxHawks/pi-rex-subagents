@@ -48,6 +48,16 @@ _Avoid_: Inbox, todo list, backlog
 A line above the items in a **Queue**, shown while an **Agent** needs the user. It goes away by itself.
 _Avoid_: Notification, warning, system item
 
+### What the assistant remembers
+
+**Memory**:
+An **Assistant**'s **Notes**, together with the earlier conversations it can have searched. Off unless the user turns it on.
+_Avoid_: Wiki, knowledge base, history
+
+**Note**:
+One line an **Assistant** keeps about something the user wants, decided or corrected that matters beyond the current work.
+_Avoid_: Memory, fact, learning
+
 ### What the user sees
 
 **Card**:
